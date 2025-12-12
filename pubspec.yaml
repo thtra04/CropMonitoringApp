@@ -1,0 +1,42 @@
+name: crop_monitoring_app
+description: Ung dung theo doi vu mua va nang suat cay trong.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  cupertino_icons: ^1.0.2
+  provider: ^6.0.5
+  intl: ^0.20.2
+  fl_chart: ^0.63.0
+  http: ^1.1.0
+  flutter_local_notifications: ^19.5.0
+  timezone: ^0.10.0
+  shared_preferences: ^2.2.2
+  image_picker: ^1.2.1
+  table_calendar: ^3.2.0
+  mime: ^2.0.0
+  flutter_markdown: ^0.6.18
+  flutter_map: ^8.2.2
+  latlong2: ^0.9.1
+  google_sign_in: ^6.2.1
+  mongo_dart: ^0.10.5
+  onnxruntime: ^1.4.1  # For ONNX ML model inference (Accurate mode)
+  # google_maps_flutter: ^2.5.0 # Uncomment when API key is ready
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^2.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/ml_model/model_metadata.json
+    - assets/ml_model/crop_yield_model.onnx  # ONNX ML model (116MB)

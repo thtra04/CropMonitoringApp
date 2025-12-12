@@ -1,0 +1,149 @@
+@startuml Notification_Activity_Diagram
+title Activity Diagram: Quy trình Lên lịch Thông báo (Schedule Notification)
+
+start
+:Người dùng/Hệ thống yêu cầu lên lịch nhắc nhở;
+:Gọi NotificationService.scheduleNotification();
+
+if (Đã cấp quyền thông báo?) then (Chưa)
+  :Yêu cầu quyền (Request Permissions);
+  if (Người dùng đồng ý?) then (Không)
+    :Ghi log lỗi/cảnh báo;
+    stop
+  else (Có)
+  endif
+else (Rồi)
+endif
+
+:Chuyển đổi thời gian sang múi giờ VN (Asia/Ho_Chi_Minh);
+
+if (Mức độ ưu tiên (Priority)?) then (Khẩn cấp/Cao)
+  :Cấu hình kênh 'crop_urgent_channel';
+  :Priority = Max;
+  :Màu sắc = Cam;
+  :Bật báo thức (Alarm);
+else (Thường)
+  :Cấu hình kênh 'crop_reminder_channel';
+  :Priority = High;
+  :Màu sắc = Xanh;
+endif
+
+:Gọi flutterLocalNotificationsPlugin.zonedSchedule();
+
+if (Lên lịch thành công?) then (Có)
+  :Ghi log thành công;
+  :Kiểm tra lại trong danh sách chờ (Pending List);
+else (Không)
+  :Ghi log lỗi;
+  :Ném ra ngoại lệ (Rethrow);
+endif
+
+stop
+@enduml
+
+@startuml Notification_Sequence_Diagram
+title Sequence Diagram: Luồng xử lý Lên lịch Thông báo
+
+actor "Người dùng/Hệ thống" as User
+participant "NotificationService" as Service
+participant "Timezone (tz)" as TZ
+participant "FlutterLocalNotificationsPlugin" as Plugin
+
+User -> Service: scheduleNotification(id, title, body, date, priority)
+activate Service
+
+Service -> TZ: TZDateTime.from(date, tz.local)
+activate TZ
+note right of TZ: Chuyển đổi sang múi giờ\nAsia/Ho_Chi_Minh
+TZ --> Service: tzScheduledDate
+deactivate TZ
+
+alt Priority == true (Khẩn cấp)
+    Service -> Service: Cấu hình AndroidNotificationDetails\n(channel: crop_urgent_channel,\npriority: Max,\ncolor: Orange)
+else Priority == false (Thường)
+    Service -> Service: Cấu hình AndroidNotificationDetails\n(channel: crop_reminder_channel,\npriority: High,\ncolor: Green)
+end
+
+Service -> Plugin: zonedSchedule(id, title, body, tzScheduledDate, details)
+activate Plugin
+note right of Plugin: Lên lịch với chế độ\nExactAllowWhileIdle
+Plugin --> Service: void
+deactivate Plugin
+
+Service -> Plugin: pendingNotificationRequests()
+activate Plugin
+Plugin --> Service: List<PendingNotificationRequest>
+deactivate Plugin
+
+Service -> Service: Kiểm tra ID trong danh sách pending
+Service --> User: Hoàn tất (Future<void>)
+deactivate Service
+
+@enduml
+
+@startuml Init_Sequence_Diagram
+title Sequence Diagram: Khởi tạo Dịch vụ Thông báo
+
+participant "Main/Application" as App
+participant "NotificationService" as Service
+participant "FlutterLocalNotificationsPlugin" as Plugin
+
+App -> Service: init()
+activate Service
+
+Service -> Service: tz.initializeTimeZones()
+Service -> Service: tz.setLocalLocation('Asia/Ho_Chi_Minh')
+
+Service -> Plugin: initialize(settings)
+activate Plugin
+Plugin --> Service: Success
+deactivate Plugin
+
+opt Android 13+
+    Service -> Plugin: requestNotificationsPermission()
+    activate Plugin
+    Plugin --> Service: Permission Status
+    deactivate Plugin
+end
+
+opt Android 12+
+    Service -> Plugin: requestExactAlarmsPermission()
+    activate Plugin
+    Plugin --> Service: Permission Status
+    deactivate Plugin
+end
+
+Service --> App: void
+deactivate Service
+
+@enduml
+
+@startuml Class_Diagram
+title Class Diagram: NotificationService
+
+class NotificationService {
+  - static NotificationService _instance
+  - FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin
+  + factory NotificationService()
+  - NotificationService._internal()
+  
+  + Future<void> init()
+  + Future<void> scheduleNotification(int id, String title, String body, DateTime scheduledDate, bool priority)
+  + Future<void> cancelNotification(int id)
+  + Future<void> showNotification(int id, String title, String body)
+  + Future<void> cancelAllNotifications()
+  + Future<void> testNotification()
+  + Future<bool> checkPermissions()
+  + Future<void> requestPermissions()
+}
+
+class FlutterLocalNotificationsPlugin {
+  + Future<void> initialize()
+  + Future<void> zonedSchedule()
+  + Future<void> show()
+  + Future<void> cancel()
+  + Future<void> cancelAll()
+}
+
+NotificationService --> FlutterLocalNotificationsPlugin : uses
+@enduml
